@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AssetHub — Asset Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="/css/style.css"/>
+  <style>
+    /* ── Labels / Tab UI ── */
+    .tab-bar {
+      display: flex; gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 5px;
+      margin-bottom: 24px;
+      width: fit-content;
+    }
+    .tab-btn {
+      padding: 8px 20px;
+      border: none; border-radius: 8px;
+      font-size: .85rem; font-weight: 600;
+      cursor: pointer; font-family: inherit;
+      color: var(--text-muted);
+      background: transparent;
+      transition: all .15s;
+      display: flex; align-items: center; gap: 7px;
+    }
+    .tab-btn i { width: 15px; height: 15px; }
+    .tab-btn.active { background: var(--brand-from); color: #fff; box-shadow: 0 2px 8px rgba(99,102,241,.3); }
+    .tab-btn:hover:not(.active) { background: var(--bg); color: var(--text); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Label list (entities / asset types) ── */
+    .label-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .label-item {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      gap: 10px;
+      transition: box-shadow .15s;
+    }
+    .label-item:hover { box-shadow: var(--shadow-sm); }
+    .label-name { font-size: .875rem; font-weight: 600; color: var(--text-h); flex: 1; }
+    .label-actions { display: flex; gap: 5px; }
+    .btn-icon-sm {
+      width: 28px; height: 28px;
+      border: none; border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all .15s;
+    }
+    .btn-icon-sm i { width: 13px; height: 13px; }
+    .btn-icon-edit { background: #EEF2FF; color: var(--brand-from); }
+    .btn-icon-edit:hover { background: #E0E7FF; }
+    .btn-icon-del { background: #FEE2E2; color: var(--c-scrap); }
+    .btn-icon-del:hover { background: #FECACA; }
+
+    /* ── Add-inline row ── */
+    .add-row {
+      display: flex; gap: 10px; align-items: center;
+      margin-bottom: 4px;
+    }
+    .add-row input {
+      flex: 1; max-width: 320px;
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 9px 12px; font-size: .875rem;
+      color: var(--text); background: var(--surface);
+      outline: none; font-family: inherit;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .add-row input:focus {
+      border-color: var(--brand-from);
+      box-shadow: var(--shadow-glow);
+    }
+
+    /* ── User role / entity badges ── */
+    .role-badge {
+      display: inline-block;
+      padding: 2px 10px; border-radius: 20px;
+      font-size: .72rem; font-weight: 700; text-transform: uppercase;
+    }
+    .role-admin { background: #EEF2FF; color: var(--brand-from); }
+    .role-user  { background: #F0FDF4; color: #16A34A; }
+    .status-active   { color: #16A34A; font-weight: 600; font-size: .8rem; }
+    .status-inactive { color: var(--c-scrap); font-weight: 600; font-size: .8rem; }
+
+    /* ── Entity chips ── */
+    .entity-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .entity-chip {
+      background: #F1F5F9; color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 2px 8px; border-radius: 5px;
+      font-size: .72rem; font-weight: 500;
+    }
+
+    /* ── Multi-select checkbox list ── */
+    .checkbox-list {
+      max-height: 180px; overflow-y: auto;
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 8px;
+      background: var(--surface);
+    }
+    .checkbox-list label {
+      display: flex; align-items: center; gap: 8px;
+      font-size: .875rem; font-weight: 400;
+      color: var(--text); text-transform: none; letter-spacing: 0;
+      cursor: pointer;
+    }
+    .checkbox-list input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; accent-color: var(--brand-from); }
+
+    /* ── Section card for labels ── */
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .section-card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .section-card-title { font-size: .95rem; font-weight: 700; color: var(--text-h); }
+    .section-card-sub   { font-size: .78rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* ── Dashboard combined stat ── */
+    .dash-section-title {
+      font-size: .8rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .6px; color: var(--text-light);
+      margin: 28px 0 14px; display: flex; align-items: center; gap: 8px;
+    }
+    .dash-section-title::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+
+    /* ── Previous user rows ── */
+    .prev-user-row {
+      display: flex; gap: 8px; align-items: center;
+    }
+    .prev-user-row input {
+      flex: 1;
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 8px 12px; font-size: .875rem;
+      color: var(--text); background: var(--surface);
+      outline: none; font-family: inherit;
+      transition: border-color .15s;
+    }
+    .prev-user-row input:focus { border-color: var(--brand-from); }
+    .btn-remove-prev {
+      width: 30px; height: 30px; border: none; border-radius: 7px;
+      background: #FEE2E2; color: var(--c-scrap);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0; transition: background .15s;
+    }
+    .btn-remove-prev:hover { background: #FECACA; }
+    .btn-remove-prev i { width: 13px; height: 13px; }
+    .prev-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .prev-chip {
+      background: #F1F5F9; color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 2px 8px; border-radius: 5px;
+      font-size: .72rem; font-weight: 500;
+    }
+
+    /* ── Logout btn ── */
+    .btn-logout {
+      width: 100%;
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 9px;
+      border: none; background: rgba(239,68,68,.08);
+      color: #F87171; cursor: pointer; font-family: inherit;
+      font-size: .8rem; font-weight: 600;
+      transition: all .15s; margin-top: 10px;
+    }
+    .btn-logout:hover { background: rgba(239,68,68,.15); }
+    .btn-logout i { width: 15px; height: 15px; }
+
+    /* ── Admin-only nav items ── */
+    .nav-admin-only { display: none; }
+    body.is-admin .nav-admin-only { display: flex; }
+  </style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><i data-lucide="monitor-smartphone"></i></div>
+    <span class="brand-name">AssetHub</span>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Menu</div>
+    <a href="#" class="nav-item active" data-view="dashboard">
+      <i data-lucide="layout-dashboard"></i><span>Dashboard</span>
+    </a>
+    <a href="#" class="nav-item" data-view="assets">
+      <i data-lucide="package-2"></i><span>Assets</span>
+      <span class="nav-badge" id="navBadge">0</span>
+    </a>
+    <a href="#" class="nav-item" data-view="accessories">
+      <i data-lucide="cpu"></i><span>Accessories</span>
+      <span class="nav-badge" id="navBadgeAcc">0</span>
+    </a>
+
+    <div class="nav-section-label nav-admin-only" style="display:none;margin-top:8px;">Admin</div>
+    <a href="#" class="nav-item nav-admin-only" data-view="labels" style="display:none;">
+      <i data-lucide="tag"></i><span>Labels</span>
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-footer-info">
+      <div class="footer-avatar" id="footerAvatar">—</div>
+      <div>
+        <div class="footer-name" id="footerName">Loading…</div>
+        <div class="footer-role" id="footerRole">—</div>
+      </div>
+    </div>
+    <button class="btn-logout" id="logoutBtn">
+      <i data-lucide="log-out"></i> Sign Out
+    </button>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="layout">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <button class="topbar-menu-btn" id="sidebarToggle"><i data-lucide="menu"></i></button>
+    <div class="topbar-title" id="topbarTitle">Dashboard</div>
+    <div class="topbar-actions">
+      <button class="topbar-icon-btn" id="refreshBtn" title="Refresh"><i data-lucide="refresh-cw"></i></button>
+      <button class="btn-primary" id="globalAddBtn"><i data-lucide="plus"></i> Add Asset</button>
+    </div>
+  </header>
+
+  <!-- VIEWS -->
+  <main class="main-content">
+
+    <!-- ══ DASHBOARD ══ -->
+    <section class="view active" id="view-dashboard">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Overview</h1>
+          <p class="page-sub">Real-time summary of all assets and accessories.</p>
+        </div>
+      </div>
+
+      <div class="dash-section-title">Assets</div>
+      <div class="stats-grid">
+        <div class="stat-card stat-total">
+          <div class="stat-icon"><i data-lucide="database"></i></div>
+          <div class="stat-body"><div class="stat-value" id="sTotal">—</div><div class="stat-label">Total Assets</div></div>
+          <div class="stat-trend"><i data-lucide="layers"></i></div>
+        </div>
+        <div class="stat-card stat-assigned">
+          <div class="stat-icon"><i data-lucide="user-check"></i></div>
+          <div class="stat-body"><div class="stat-value" id="sAssigned">—</div><div class="stat-label">Assigned</div></div>
+          <div class="stat-trend"><i data-lucide="arrow-up-right"></i></div>
+        </div>
+        <div class="stat-card stat-stock">
+          <div class="stat-icon"><i data-lucide="archive"></i></div>
+          <div class="stat-body"><div class="stat-value" id="sStock">—</div><div class="stat-label">In Stock</div></div>
+          <div class="stat-trend"><i data-lucide="box"></i></div>
+        </div>
+        <div class="stat-card stat-repair">
+          <div class="stat-icon"><i data-lucide="wrench"></i></div>
+          <div class="stat-body"><div class="stat-value" id="sRepair">—</div><div class="stat-label">Need Repair</div></div>
+          <div class="stat-trend"><i data-lucide="alert-triangle"></i></div>
+        </div>
+        <div class="stat-card stat-scrap">
+          <div class="stat-icon"><i data-lucide="trash-2"></i></div>
+          <div class="stat-body"><div class="stat-value" id="sScrap">—</div><div class="stat-label">Scrap</div></div>
+          <div class="stat-trend"><i data-lucide="x-circle"></i></div>
+        </div>
+      </div>
+
+      <div class="dash-section-title">Accessories</div>
+      <div class="stats-grid">
+        <div class="stat-card stat-total">
+          <div class="stat-icon"><i data-lucide="cpu"></i></div>
+          <div class="stat-body"><div class="stat-value" id="asTotal">—</div><div class="stat-label">Total Accessories</div></div>
+          <div class="stat-trend"><i data-lucide="layers"></i></div>
+        </div>
+        <div class="stat-card stat-assigned">
+          <div class="stat-icon"><i data-lucide="user-check"></i></div>
+          <div class="stat-body"><div class="stat-value" id="asAssigned">—</div><div class="stat-label">Assigned</div></div>
+          <div class="stat-trend"><i data-lucide="arrow-up-right"></i></div>
+        </div>
+        <div class="stat-card stat-stock">
+          <div class="stat-icon"><i data-lucide="archive"></i></div>
+          <div class="stat-body"><div class="stat-value" id="asStock">—</div><div class="stat-label">In Stock</div></div>
+          <div class="stat-trend"><i data-lucide="box"></i></div>
+        </div>
+        <div class="stat-card stat-repair">
+          <div class="stat-icon"><i data-lucide="wrench"></i></div>
+          <div class="stat-body"><div class="stat-value" id="asRepair">—</div><div class="stat-label">Need Repair</div></div>
+          <div class="stat-trend"><i data-lucide="alert-triangle"></i></div>
+        </div>
+        <div class="stat-card stat-scrap">
+          <div class="stat-icon"><i data-lucide="trash-2"></i></div>
+          <div class="stat-body"><div class="stat-value" id="asScrap">—</div><div class="stat-label">Scrap</div></div>
+          <div class="stat-trend"><i data-lucide="x-circle"></i></div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div><h3 class="chart-title">Assets by Status</h3><p class="chart-sub">Distribution across all statuses</p></div>
+            <div class="chart-legend" id="statusLegend"></div>
+          </div>
+          <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <div><h3 class="chart-title">Assets by Type</h3><p class="chart-sub">Breakdown by device category</p></div>
+          </div>
+          <div class="chart-wrap chart-wrap-bar"><canvas id="typeChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══ ASSETS ══ -->
+    <section class="view" id="view-assets">
+      <div class="page-header">
+        <div><h1 class="page-title">Asset Records</h1><p class="page-sub">Manage, search and update all assets.</p></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn-ghost nav-admin-only" style="display:none;" id="downloadTemplateBtn"><i data-lucide="download"></i> Template</button>
+          <button class="btn-ghost nav-admin-only" style="display:none;" id="importExcelBtn"><i data-lucide="upload"></i> Import Excel</button>
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none;"/>
+          <button class="btn-ghost" id="exportAssetsBtn"><i data-lucide="file-spreadsheet"></i> Export</button>
+          <button class="btn-primary" id="addAssetBtn"><i data-lucide="plus"></i> Add Asset</button>
+        </div>
+      </div>
+      <div class="filter-strip">
+        <div class="search-box">
+          <i data-lucide="search"></i>
+          <input type="text" id="fSearch" placeholder="Search entity, user, tag…"/>
+        </div>
+        <select id="fType" class="filter-select"><option value="">All Types</option></select>
+        <select id="fStatus" class="filter-select">
+          <option value="">All Statuses</option>
+          <option>Assigned</option><option>Stock</option><option>Need to Repair</option><option>Scrap</option>
+        </select>
+        <button class="btn-ghost" id="clearFilters"><i data-lucide="x"></i> Clear</button>
+      </div>
+      <div class="table-card">
+        <div class="table-card-header">
+          <span class="table-card-title">All Assets</span>
+          <span class="record-pill" id="recordPill">0 records</span>
+        </div>
+        <div class="table-scroll">
+          <table id="assetsTable">
+            <thead><tr>
+              <th>#</th><th>Entity</th><th>Username</th><th>Designation</th>
+              <th>Asset Type</th><th>Asset Tag</th><th>Status</th><th>Remarks</th><th>Prev. Users</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+        <div class="table-footer" id="tableFooter"></div>
+      </div>
+    </section>
+
+    <!-- ══ ACCESSORIES ══ -->
+    <section class="view" id="view-accessories">
+      <div class="page-header">
+        <div><h1 class="page-title">Accessories</h1><p class="page-sub">Manage keyboards, mice, headsets and other accessories.</p></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn-ghost" id="exportAccBtn"><i data-lucide="file-spreadsheet"></i> Export</button>
+          <button class="btn-primary" id="addAccessoryBtn"><i data-lucide="plus"></i> Add Accessory</button>
+        </div>
+      </div>
+      <div class="filter-strip">
+        <div class="search-box">
+          <i data-lucide="search"></i>
+          <input type="text" id="acSearch" placeholder="Search entity, user, tag…"/>
+        </div>
+        <select id="acType" class="filter-select"><option value="">All Types</option></select>
+        <select id="acStatus" class="filter-select">
+          <option value="">All Statuses</option>
+          <option>Assigned</option><option>Stock</option><option>Need to Repair</option><option>Scrap</option>
+        </select>
+        <button class="btn-ghost" id="acClearFilters"><i data-lucide="x"></i> Clear</button>
+      </div>
+      <div class="table-card">
+        <div class="table-card-header">
+          <span class="table-card-title">All Accessories</span>
+          <span class="record-pill" id="acRecordPill">0 records</span>
+        </div>
+        <div class="table-scroll">
+          <table id="accessoriesTable">
+            <thead><tr>
+              <th>#</th><th>Entity</th><th>Username</th><th>Designation</th>
+              <th>Item Type</th><th>Item Tag</th><th>Status</th><th>Remarks</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="acTableBody"></tbody>
+          </table>
+        </div>
+        <div class="table-footer" id="acTableFooter"></div>
+      </div>
+    </section>
+
+    <!-- ══ LABELS (Admin only) ══ -->
+    <section class="view" id="view-labels">
+      <div class="page-header">
+        <div><h1 class="page-title">Labels & Settings</h1><p class="page-sub">Manage entities, asset types, accessory types, and user accounts.</p></div>
+      </div>
+
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="entities"><i data-lucide="building-2"></i> Entities</button>
+        <button class="tab-btn" data-tab="assetTypes"><i data-lucide="package-2"></i> Asset Types</button>
+        <button class="tab-btn" data-tab="accessoryTypes"><i data-lucide="cpu"></i> Accessory Types</button>
+        <button class="tab-btn" data-tab="users"><i data-lucide="users"></i> Users</button>
+      </div>
+
+      <!-- Entities tab -->
+      <div class="tab-panel active" id="tab-entities">
+        <div class="section-card">
+          <div class="section-card-header">
+            <div>
+              <div class="section-card-title">Entities / Departments</div>
+              <div class="section-card-sub">These appear in the Entity dropdown when adding assets.</div>
+            </div>
+          </div>
+          <div class="add-row">
+            <input type="text" id="newEntityInput" placeholder="e.g. IT Department – Head Office"/>
+            <button class="btn-primary" id="addEntityBtn"><i data-lucide="plus"></i> Add</button>
+          </div>
+          <div class="label-grid" id="entitiesList"></div>
+        </div>
+      </div>
+
+      <!-- Asset Types tab -->
+      <div class="tab-panel" id="tab-assetTypes">
+        <div class="section-card">
+          <div class="section-card-header">
+            <div>
+              <div class="section-card-title">Asset Types</div>
+              <div class="section-card-sub">Device categories used in the Assets module.</div>
+            </div>
+          </div>
+          <div class="add-row">
+            <input type="text" id="newAssetTypeInput" placeholder="e.g. Tablet"/>
+            <button class="btn-primary" id="addAssetTypeBtn"><i data-lucide="plus"></i> Add</button>
+          </div>
+          <div class="label-grid" id="assetTypesList"></div>
+        </div>
+      </div>
+
+      <!-- Accessory Types tab -->
+      <div class="tab-panel" id="tab-accessoryTypes">
+        <div class="section-card">
+          <div class="section-card-header">
+            <div>
+              <div class="section-card-title">Accessory Types</div>
+              <div class="section-card-sub">Item categories used in the Accessories module.</div>
+            </div>
+          </div>
+          <div class="add-row">
+            <input type="text" id="newAccTypeInput" placeholder="e.g. Webcam"/>
+            <button class="btn-primary" id="addAccTypeBtn"><i data-lucide="plus"></i> Add</button>
+          </div>
+          <div class="label-grid" id="accTypesList"></div>
+        </div>
+      </div>
+
+      <!-- Users tab -->
+      <div class="tab-panel" id="tab-users">
+        <div class="section-card">
+          <div class="section-card-header">
+            <div>
+              <div class="section-card-title">User Accounts</div>
+              <div class="section-card-sub">Manage login accounts. Assign entities to restrict access.</div>
+            </div>
+            <button class="btn-primary" id="addUserBtn"><i data-lucide="user-plus"></i> Add User</button>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr>
+                <th>#</th><th>Name</th><th>Username</th><th>Role</th><th>Entities Access</th><th>Status</th><th>Actions</th>
+              </tr></thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+</div>
+
+<!-- ══════════════════════════════════════
+     MODALS — ASSETS
+══════════════════════════════════════ -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <div class="modal-header-icon" id="modalHeaderIcon"><i data-lucide="package-plus"></i></div>
+      <div>
+        <h2 class="modal-title" id="modalTitle">Add New Asset</h2>
+        <p class="modal-sub"  id="modalSub">Fill in the details to register a new asset.</p>
+      </div>
+      <button class="modal-close" id="modalClose"><i data-lucide="x"></i></button>
+    </div>
+    <form id="assetForm" novalidate>
+      <div class="modal-body">
+        <div class="form-section-label">Assignment Details</div>
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="fEntity">Entity / Department <span class="req">*</span></label>
+            <div class="select-wrap">
+              <select id="fEntity"><option value="">— Select Entity —</option></select>
+              <i data-lucide="chevron-down"></i>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="fUsername">Username <span class="req">*</span></label>
+            <input type="text" id="fUsername" placeholder="e.g. john.doe"/>
+          </div>
+          <div class="form-field">
+            <label for="fDesignation">Designation <span class="req">*</span></label>
+            <input type="text" id="fDesignation" placeholder="e.g. Software Engineer"/>
+          </div>
+        </div>
+        <div class="form-section-label" style="margin-top:20px;">Asset Details</div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="fAssetType">Asset Type <span class="req">*</span></label>
+            <div class="select-wrap">
+              <select id="fAssetType"><option value="">— Select Type —</option></select>
+              <i data-lucide="chevron-down"></i>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="fAssetTag">Asset Tag / ID</label>
+            <input type="text" id="fAssetTag" placeholder="e.g. LT-2024-001"/>
+          </div>
+          <div class="form-field">
+            <label for="fModalStatus">Status</label>
+            <div class="select-wrap">
+              <select id="fModalStatus">
+                <option>Assigned</option><option>Stock</option><option>Need to Repair</option><option>Scrap</option>
+              </select>
+              <i data-lucide="chevron-down"></i>
+            </div>
+          </div>
+          <div class="form-field full">
+            <label for="fRemarks">Remarks</label>
+            <textarea id="fRemarks" rows="2" placeholder="Optional notes…"></textarea>
+          </div>
+          <div class="form-field full">
+            <label>Previous Users</label>
+            <div id="prevUsersAsset" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;"></div>
+            <button type="button" class="btn-ghost" style="width:fit-content;" onclick="addPrevUserRow('asset')">
+              <i data-lucide="user-plus"></i> Add Previous User
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" id="formCancel">Cancel</button>
+        <button type="submit" class="btn-primary" id="formSubmit"><i data-lucide="save"></i> Save Asset</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MODALS — ACCESSORIES
+══════════════════════════════════════ -->
+<div class="modal-backdrop" id="acModalBackdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-header-icon" id="acModalHeaderIcon"><i data-lucide="cpu"></i></div>
+      <div>
+        <h2 class="modal-title" id="acModalTitle">Add Accessory</h2>
+        <p class="modal-sub"  id="acModalSub">Fill in the accessory details.</p>
+      </div>
+      <button class="modal-close" id="acModalClose"><i data-lucide="x"></i></button>
+    </div>
+    <form id="accessoryForm" novalidate>
+      <div class="modal-body">
+        <div class="form-section-label">Assignment Details</div>
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="acEntity">Entity / Department <span class="req">*</span></label>
+            <div class="select-wrap">
+              <select id="acEntity"><option value="">— Select Entity —</option></select>
+              <i data-lucide="chevron-down"></i>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="acUsername">Username <span class="req">*</span></label>
+            <input type="text" id="acUsername" placeholder="e.g. john.doe"/>
+          </div>
+          <div class="form-field">
+            <label for="acDesignation">Designation <span class="req">*</span></label>
+            <input type="text" id="acDesignation" placeholder="e.g. Software Engineer"/>
+          </div>
+        </div>
+        <div class="form-section-label" style="margin-top:20px;">Item Details</div>
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="acItemType">Item Type <span class="req">*</span></label>
+            <div class="select-wrap">
+              <select id="acItemType"><option value="">— Select Type —</option></select>
+              <i data-lucide="chevron-down"></i>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="acItemTag">Item Tag / ID</label>
+            <input type="text" id="acItemTag" placeholder="e.g. KBD-2024-001"/>
+          </div>
+          <div class="form-field">
+            <label for="acModalStatus">Status</label>
+            <div class="select-wrap">
+              <select id="acModalStatus">
+                <option>Assigned</option><option>Stock</option><option>Need to Repair</option><option>Scrap</option>
+              </select>
+              <i data-lucide="chevron-down"></i>
+            </div>
+          </div>
+          <div class="form-field full">
+            <label for="acRemarks">Remarks</label>
+            <textarea id="acRemarks" rows="2" placeholder="Optional notes…"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" id="acFormCancel">Cancel</button>
+        <button type="submit" class="btn-primary" id="acFormSubmit"><i data-lucide="save"></i> Save Accessory</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MODALS — USERS
+══════════════════════════════════════ -->
+<div class="modal-backdrop" id="userModalBackdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-header-icon"><i data-lucide="user-plus"></i></div>
+      <div>
+        <h2 class="modal-title" id="userModalTitle">Add User</h2>
+        <p class="modal-sub"  id="userModalSub">Create a new login account.</p>
+      </div>
+      <button class="modal-close" id="userModalClose"><i data-lucide="x"></i></button>
+    </div>
+    <form id="userForm" novalidate>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="uName">Full Name <span class="req">*</span></label>
+            <input type="text" id="uName" placeholder="e.g. John Doe"/>
+          </div>
+          <div class="form-field">
+            <label for="uUsername">Username <span class="req">*</span></label>
+            <input type="text" id="uUsername" placeholder="e.g. john.doe"/>
+          </div>
+          <div class="form-field">
+            <label for="uPassword" id="uPasswordLabel">Password <span class="req">*</span></label>
+            <input type="password" id="uPassword" placeholder="Min 6 characters"/>
+          </div>
+          <div class="form-field">
+            <label for="uRole">Role</label>
+            <div class="select-wrap">
+              <select id="uRole">
+                <option value="user">User (Entity-restricted)</option>
+                <option value="admin">Admin (Full access)</option>
+              </select>
+              <i data-lucide="chevron-down"></i>
+            </div>
+          </div>
+          <div class="form-field full" id="uEntitiesField">
+            <label>Entity Access <span style="font-weight:400;text-transform:none;letter-spacing:0;">(leave all unchecked = access denied)</span></label>
+            <div class="checkbox-list" id="uEntitiesCheckboxes"></div>
+          </div>
+          <div class="form-field full" id="uActiveField" style="display:none;">
+            <label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-weight:500;cursor:pointer;">
+              <input type="checkbox" id="uActive" checked style="width:16px;height:16px;accent-color:var(--brand-from);"/> Active (can log in)
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" id="userFormCancel">Cancel</button>
+        <button type="submit" class="btn-primary" id="userFormSubmit"><i data-lucide="save"></i> Save User</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MODALS — RENAME LABEL
+══════════════════════════════════════ -->
+<div class="modal-backdrop" id="labelModalBackdrop">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <div class="modal-header-icon"><i data-lucide="pencil"></i></div>
+      <div><h2 class="modal-title" id="labelModalTitle">Rename</h2></div>
+      <button class="modal-close" id="labelModalClose"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-field">
+        <label for="labelInput">Name</label>
+        <input type="text" id="labelInput" placeholder="Enter name"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-ghost" id="labelFormCancel">Cancel</button>
+      <button type="button" class="btn-primary" id="labelFormSubmit"><i data-lucide="save"></i> Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     DELETE CONFIRM MODAL
+══════════════════════════════════════ -->
+<!-- ══════════════════════════════════════
+     IMPORT PREVIEW MODAL
+══════════════════════════════════════ -->
+<div class="modal-backdrop" id="importModalBackdrop">
+  <div class="modal" style="max-width:800px;">
+    <div class="modal-header">
+      <div class="modal-header-icon"><i data-lucide="upload"></i></div>
+      <div>
+        <h2 class="modal-title">Import Assets from Excel</h2>
+        <p class="modal-sub" id="importModalSub">Preview before importing</p>
+      </div>
+      <button class="modal-close" id="importModalClose"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-body" style="padding-bottom:8px;">
+      <div id="importInfo" style="margin-bottom:14px;"></div>
+      <div class="table-scroll" style="max-height:320px;border:1px solid var(--border);border-radius:9px;overflow:auto;">
+        <table id="importPreviewTable" style="font-size:.8rem;min-width:600px;">
+          <thead id="importPreviewHead"></thead>
+          <tbody id="importPreviewBody"></tbody>
+        </table>
+      </div>
+      <div id="importErrors" style="margin-top:12px;"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-ghost" id="importCancelBtn">Cancel</button>
+      <button type="button" class="btn-primary" id="importConfirmBtn"><i data-lucide="check"></i> Import All</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="deleteBackdrop">
+  <div class="modal modal-sm">
+    <div class="delete-modal-body">
+      <div class="delete-icon"><i data-lucide="trash-2"></i></div>
+      <h3 class="delete-title" id="deleteTitle">Delete?</h3>
+      <p class="delete-sub" id="deleteSub">This action cannot be undone.</p>
+      <div class="delete-actions">
+        <button class="btn-ghost" id="deleteCancelBtn">Cancel</button>
+        <button class="btn-danger" id="deleteConfirmBtn"><i data-lucide="trash-2"></i> Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast-stack" id="toastStack"></div>
+
+<script src="/js/app.js"></script>
+</body>
+</html>

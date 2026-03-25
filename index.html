@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Asset Management</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary:      #2563EB;
+      --primary-dark: #1D4ED8;
+      --danger:       #EF4444;
+      --danger-dark:  #DC2626;
+      --success:      #22C55E;
+      --warning:      #F59E0B;
+      --bg:           #F1F5F9;
+      --surface:      #FFFFFF;
+      --border:       #E2E8F0;
+      --text:         #0F172A;
+      --text-muted:   #64748B;
+      --radius:       8px;
+      --shadow:       0 1px 4px rgba(0,0,0,.10);
+      --shadow-lg:    0 8px 32px rgba(0,0,0,.14);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── NAV ─────────────────────────────────── */
+    nav {
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      height: 60px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(37,99,235,.3);
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -.3px;
+    }
+    .nav-brand svg { opacity: .9; }
+    .btn-add {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #fff;
+      color: var(--primary);
+      border: none;
+      border-radius: 6px;
+      padding: 8px 18px;
+      font-size: .875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-add:hover { background: #EFF6FF; }
+
+    /* ── MAIN ────────────────────────────────── */
+    main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 60px; }
+
+    /* ── SUMMARY CARDS ───────────────────────── */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .card-label {
+      font-size: .75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      color: var(--text-muted);
+    }
+    .card-value {
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    .card-value.blue   { color: var(--primary); }
+    .card-value.green  { color: #16A34A; }
+    .card-value.amber  { color: #D97706; }
+    .card-value.red    { color: var(--danger); }
+    .card-value.purple { color: #7C3AED; }
+
+    /* ── FILTER BAR ──────────────────────────── */
+    .filter-bar {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px 18px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 200px;
+    }
+    .search-wrap svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .filter-bar input,
+    .filter-bar select {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: .875rem;
+      color: var(--text);
+      background: var(--bg);
+      outline: none;
+      transition: border-color .15s;
+    }
+    .filter-bar input { width: 100%; padding-left: 34px; }
+    .filter-bar input:focus,
+    .filter-bar select:focus { border-color: var(--primary); }
+    .filter-bar select { min-width: 150px; }
+
+    /* ── TABLE ───────────────────────────────── */
+    .table-wrapper {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .table-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .table-title {
+      font-size: .95rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .record-count {
+      font-size: .8rem;
+      color: var(--text-muted);
+      background: var(--bg);
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .tbl-scroll { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .875rem;
+    }
+    thead th {
+      padding: 11px 16px;
+      text-align: left;
+      font-size: .72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .55px;
+      color: var(--text-muted);
+      background: #F8FAFC;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background .1s;
+    }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #F8FAFC; }
+    td {
+      padding: 13px 16px;
+      color: var(--text);
+      vertical-align: middle;
+    }
+    .td-entity { font-weight: 600; }
+    .td-user { color: var(--text); }
+    .td-desig { color: var(--text-muted); font-size: .82rem; }
+    .td-tag { font-family: monospace; font-size: .82rem; color: var(--text-muted); }
+
+    /* ── BADGE ───────────────────────────────── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: .75rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+    }
+    .badge-assigned  { background: #DCFCE7; color: #15803D; }
+    .badge-assigned::before  { background: #22C55E; }
+    .badge-stock     { background: #EFF6FF; color: #1D4ED8; }
+    .badge-stock::before     { background: #3B82F6; }
+    .badge-repair    { background: #FEF3C7; color: #B45309; }
+    .badge-repair::before    { background: #F59E0B; }
+    .badge-scrap     { background: #FEE2E2; color: #B91C1C; }
+    .badge-scrap::before     { background: #EF4444; }
+
+    .type-chip {
+      display: inline-block;
+      background: #EFF6FF;
+      color: var(--primary);
+      padding: 3px 9px;
+      border-radius: 5px;
+      font-size: .78rem;
+      font-weight: 600;
+    }
+
+    /* ── ACTION BUTTONS ──────────────────────── */
+    .actions { display: flex; gap: 6px; }
+    .btn-icon {
+      border: none;
+      border-radius: 5px;
+      padding: 6px 12px;
+      font-size: .78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+    .btn-icon:hover { opacity: .8; }
+    .btn-edit   { background: #EFF6FF; color: var(--primary); }
+    .btn-delete { background: #FEE2E2; color: var(--danger); }
+
+    /* ── EMPTY STATE ─────────────────────────── */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state svg { margin-bottom: 14px; opacity: .35; }
+    .empty-state p { font-size: .9rem; }
+
+    /* ── MODAL ───────────────────────────────── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+    }
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .modal {
+      background: var(--surface);
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 520px;
+      transform: translateY(16px) scale(.97);
+      transition: transform .2s;
+    }
+    .modal-overlay.open .modal {
+      transform: translateY(0) scale(1);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-head h2 { font-size: 1.05rem; font-weight: 700; }
+    .btn-close {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      padding: 4px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+    }
+    .btn-close:hover { color: var(--text); background: var(--bg); }
+    .modal-body { padding: 22px 24px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label {
+      font-size: .78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .4px;
+    }
+    .form-group input,
+    .form-group select {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-size: .9rem;
+      color: var(--text);
+      background: #fff;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .form-group input:focus,
+    .form-group select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37,99,235,.12);
+    }
+    .modal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 16px 24px 20px;
+      border-top: 1px solid var(--border);
+    }
+    .btn-cancel {
+      padding: 9px 20px;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 6px;
+      font-size: .875rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: background .15s;
+    }
+    .btn-cancel:hover { background: var(--bg); }
+    .btn-save {
+      padding: 9px 24px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: .875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-save:hover { background: var(--primary-dark); }
+
+    /* ── TOAST ───────────────────────────────── */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 300;
+    }
+    .toast {
+      background: #1E293B;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-size: .855rem;
+      font-weight: 500;
+      box-shadow: 0 4px 16px rgba(0,0,0,.2);
+      animation: slideIn .25s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toast.success { border-left: 3px solid var(--success); }
+    .toast.danger  { border-left: 3px solid var(--danger); }
+    @keyframes slideIn {
+      from { transform: translateX(40px); opacity: 0; }
+      to   { transform: translateX(0);   opacity: 1; }
+    }
+
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .form-group.full { grid-column: 1; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="3" width="20" height="14" rx="2"/>
+      <path d="M8 21h8M12 17v4"/>
+    </svg>
+    Asset Management
+  </div>
+  <button class="btn-add" id="btnAdd">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+      <path d="M12 5v14M5 12h14"/>
+    </svg>
+    Add Asset
+  </button>
+</nav>
+
+<!-- MAIN -->
+<main>
+
+  <!-- SUMMARY CARDS -->
+  <div class="cards">
+    <div class="card">
+      <span class="card-label">Total Assets</span>
+      <span class="card-value blue" id="cTotal">0</span>
+    </div>
+    <div class="card">
+      <span class="card-label">Assigned</span>
+      <span class="card-value green" id="cAssigned">0</span>
+    </div>
+    <div class="card">
+      <span class="card-label">Stock</span>
+      <span class="card-value purple" id="cStock">0</span>
+    </div>
+    <div class="card">
+      <span class="card-label">Need to Repair</span>
+      <span class="card-value amber" id="cRepair">0</span>
+    </div>
+    <div class="card">
+      <span class="card-label">Scrap</span>
+      <span class="card-value red" id="cScrap">0</span>
+    </div>
+  </div>
+
+  <!-- FILTER BAR -->
+  <div class="filter-bar">
+    <div class="search-wrap">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <input type="text" id="fSearch" placeholder="Search entity, user, tag…" />
+    </div>
+    <select id="fType">
+      <option value="">All Types</option>
+      <option>Laptop</option>
+      <option>Desktop</option>
+      <option>Monitor</option>
+      <option>Keyboard</option>
+      <option>Mouse</option>
+      <option>Printer</option>
+      <option>Others</option>
+    </select>
+    <select id="fStatus">
+      <option value="">All Statuses</option>
+      <option>Assigned</option>
+      <option>Stock</option>
+      <option>Need to Repair</option>
+      <option>Scrap</option>
+    </select>
+  </div>
+
+  <!-- TABLE -->
+  <div class="table-wrapper">
+    <div class="table-header">
+      <span class="table-title">Asset Records</span>
+      <span class="record-count" id="recordCount">0 records</span>
+    </div>
+    <div class="tbl-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Entity</th>
+            <th>Username</th>
+            <th>Designation</th>
+            <th>Asset Type</th>
+            <th>Asset Tag</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle">Add Asset</h2>
+      <button class="btn-close" id="btnClose" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <form id="assetForm" novalidate>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="fEntity">Entity</label>
+            <input type="text" id="fEntity" placeholder="e.g. Acme Corp – IT Dept" />
+          </div>
+          <div class="form-group">
+            <label for="fUsername">Username</label>
+            <input type="text" id="fUsername" placeholder="e.g. john.doe" />
+          </div>
+          <div class="form-group">
+            <label for="fDesignation">Designation</label>
+            <input type="text" id="fDesignation" placeholder="e.g. Software Engineer" />
+          </div>
+          <div class="form-group">
+            <label for="fAssetType">Asset Type</label>
+            <select id="fAssetType">
+              <option value="">— Select —</option>
+              <option>Laptop</option>
+              <option>Desktop</option>
+              <option>Monitor</option>
+              <option>Keyboard</option>
+              <option>Mouse</option>
+              <option>Printer</option>
+              <option>Others</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fAssetTag">Asset Tag / ID</label>
+            <input type="text" id="fAssetTag" placeholder="e.g. LT-2024-001" />
+          </div>
+          <div class="form-group full">
+            <label for="fStatus">Status</label>
+            <select id="fStatus">
+              <option>Assigned</option>
+              <option>Stock</option>
+              <option>Need to Repair</option>
+              <option>Scrap</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-cancel" id="btnCancel">Cancel</button>
+        <button type="submit" class="btn-save">Save Asset</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+  /* ──────────────────────────────────────────
+     CONFIG
+  ────────────────────────────────────────── */
+  const STORAGE_KEY = 'assetMgmt_v1';
+
+  /* ──────────────────────────────────────────
+     STATE
+  ────────────────────────────────────────── */
+  let assets = [];
+  let editingId = null;
+  let filters = { search: '', type: '', status: '' };
+
+  /* ──────────────────────────────────────────
+     STORAGE
+  ────────────────────────────────────────── */
+  function loadAssets() {
+    try { assets = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch { assets = []; }
+  }
+  function saveAssets() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(assets));
+  }
+
+  /* ──────────────────────────────────────────
+     UUID
+  ────────────────────────────────────────── */
+  function uid() {
+    return crypto.randomUUID ? crypto.randomUUID()
+      : Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
+
+  /* ──────────────────────────────────────────
+     CRUD
+  ────────────────────────────────────────── */
+  function addAsset(data) {
+    assets.unshift({ id: uid(), ...data, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+    saveAssets(); renderAll(); toast('Asset added successfully', 'success');
+  }
+  function updateAsset(id, data) {
+    const idx = assets.findIndex(a => a.id === id);
+    if (idx === -1) return;
+    assets[idx] = { ...assets[idx], ...data, updatedAt: new Date().toISOString() };
+    saveAssets(); renderAll(); toast('Asset updated', 'success');
+  }
+  function deleteAsset(id) {
+    if (!confirm('Delete this asset? This cannot be undone.')) return;
+    assets = assets.filter(a => a.id !== id);
+    saveAssets(); renderAll(); toast('Asset deleted', 'danger');
+  }
+
+  /* ──────────────────────────────────────────
+     FILTER
+  ────────────────────────────────────────── */
+  function getFiltered() {
+    const q = filters.search.toLowerCase();
+    return assets.filter(a => {
+      const matchSearch = !q ||
+        a.entity.toLowerCase().includes(q) ||
+        a.username.toLowerCase().includes(q) ||
+        (a.assetTag || '').toLowerCase().includes(q) ||
+        a.designation.toLowerCase().includes(q);
+      const matchType   = !filters.type   || a.assetType === filters.type;
+      const matchStatus = !filters.status || a.status    === filters.status;
+      return matchSearch && matchType && matchStatus;
+    });
+  }
+
+  /* ──────────────────────────────────────────
+     RENDER
+  ────────────────────────────────────────── */
+  function renderAll() {
+    const filtered = getFiltered();
+    renderCards(filtered);
+    renderTable(filtered);
+  }
+
+  function renderCards(filtered) {
+    document.getElementById('cTotal').textContent    = filtered.length;
+    document.getElementById('cAssigned').textContent = filtered.filter(a => a.status === 'Assigned').length;
+    document.getElementById('cStock').textContent    = filtered.filter(a => a.status === 'Stock').length;
+    document.getElementById('cRepair').textContent   = filtered.filter(a => a.status === 'Need to Repair').length;
+    document.getElementById('cScrap').textContent    = filtered.filter(a => a.status === 'Scrap').length;
+  }
+
+  function statusBadge(s) {
+    const map = { 'Assigned': 'assigned', 'Stock': 'stock', 'Need to Repair': 'repair', 'Scrap': 'scrap' };
+    return `<span class="badge badge-${map[s] || 'stock'}">${s}</span>`;
+  }
+
+  function renderTable(filtered) {
+    const tbody = document.getElementById('tableBody');
+    document.getElementById('recordCount').textContent =
+      filtered.length === 1 ? '1 record' : `${filtered.length} records`;
+
+    if (!filtered.length) {
+      tbody.innerHTML = `
+        <tr><td colspan="8">
+          <div class="empty-state">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <rect x="2" y="3" width="20" height="14" rx="2"/>
+              <path d="M8 21h8M12 17v4"/>
+            </svg>
+            <p>No assets found. Add one or adjust your filters.</p>
+          </div>
+        </td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((a, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td class="td-entity">${esc(a.entity)}</td>
+        <td class="td-user">${esc(a.username)}</td>
+        <td class="td-desig">${esc(a.designation)}</td>
+        <td><span class="type-chip">${esc(a.assetType)}</span></td>
+        <td class="td-tag">${esc(a.assetTag || '—')}</td>
+        <td>${statusBadge(a.status)}</td>
+        <td>
+          <div class="actions">
+            <button class="btn-icon btn-edit"   onclick="openModal('${a.id}')">Edit</button>
+            <button class="btn-icon btn-delete" onclick="deleteAsset('${a.id}')">Delete</button>
+          </div>
+        </td>
+      </tr>`).join('');
+  }
+
+  function esc(str) {
+    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ──────────────────────────────────────────
+     MODAL
+  ────────────────────────────────────────── */
+  function openModal(id = null) {
+    editingId = id;
+    document.getElementById('modalTitle').textContent = id ? 'Edit Asset' : 'Add Asset';
+    const form = document.getElementById('assetForm');
+    form.reset();
+
+    if (id) {
+      const a = assets.find(x => x.id === id);
+      if (!a) return;
+      document.getElementById('fEntity').value      = a.entity;
+      document.getElementById('fUsername').value    = a.username;
+      document.getElementById('fDesignation').value = a.designation;
+      document.getElementById('fAssetType').value   = a.assetType;
+      document.getElementById('fAssetTag').value    = a.assetTag || '';
+      document.getElementById('fStatus').value      = a.status;
+    }
+
+    const overlay = document.getElementById('modalOverlay');
+    overlay.classList.add('open');
+    setTimeout(() => document.getElementById('fEntity').focus(), 50);
+  }
+
+  function closeModal() {
+    document.getElementById('modalOverlay').classList.remove('open');
+    editingId = null;
+  }
+
+  /* ──────────────────────────────────────────
+     FORM SUBMIT
+  ────────────────────────────────────────── */
+  document.getElementById('assetForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const entity      = document.getElementById('fEntity').value.trim();
+    const username    = document.getElementById('fUsername').value.trim();
+    const designation = document.getElementById('fDesignation').value.trim();
+    const assetType   = document.getElementById('fAssetType').value;
+    const assetTag    = document.getElementById('fAssetTag').value.trim();
+    const status      = document.getElementById('fStatus').value;
+
+    if (!entity || !username || !designation || !assetType) {
+      toast('Please fill in all required fields', 'danger'); return;
+    }
+
+    const data = { entity, username, designation, assetType, assetTag, status };
+    if (editingId) updateAsset(editingId, data);
+    else addAsset(data);
+    closeModal();
+  });
+
+  /* ──────────────────────────────────────────
+     TOAST
+  ────────────────────────────────────────── */
+  function toast(msg, type = 'success') {
+    const c = document.getElementById('toastContainer');
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.textContent = msg;
+    c.appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+  }
+
+  /* ──────────────────────────────────────────
+     EVENT WIRING
+  ────────────────────────────────────────── */
+  document.getElementById('btnAdd').addEventListener('click', () => openModal());
+  document.getElementById('btnClose').addEventListener('click', closeModal);
+  document.getElementById('btnCancel').addEventListener('click', closeModal);
+  document.getElementById('modalOverlay').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+  document.getElementById('fSearch').addEventListener('input', e => {
+    filters.search = e.target.value; renderAll();
+  });
+  document.getElementById('fType').addEventListener('change', e => {
+    filters.type = e.target.value; renderAll();
+  });
+  document.getElementById('fStatus').addEventListener('change', e => {
+    filters.status = e.target.value; renderAll();
+  });
+
+  /* ──────────────────────────────────────────
+     INIT
+  ────────────────────────────────────────── */
+  loadAssets();
+  renderAll();
+</script>
+</body>
+</html>

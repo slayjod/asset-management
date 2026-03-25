@@ -1,0 +1,40 @@
+{
+  "nextId": 4,
+  "records": [
+    {
+      "id": 1,
+      "name": "Administrator",
+      "username": "admin",
+      "password": "04ac9abd67d68909f02c25c020ae785a:df8201d37b4640a8cd5689e5706bb81fb257c744299a3d1d2811a4eb0499ba1ee29c2860c56bf976a56db036808fb672eef1b68197c980636d0ce0ebc165b9cd",
+      "role": "admin",
+      "entities": [],
+      "active": true,
+      "created_at": "2026-03-25 14:53:35",
+      "updated_at": "2026-03-25 14:53:35"
+    },
+    {
+      "id": 2,
+      "name": "PK",
+      "username": "E01137",
+      "password": "951030a24fc03b835e6054c485943506:891aa55a18573ecad044176ff371b7bf9826f9b93b7c56bd81b170c04389b27b577e69f435903b70c4a32a6ca2c3de231b1bd2dfcefec0f89c752f3b0e1229a9",
+      "role": "admin",
+      "entities": [],
+      "active": true,
+      "created_at": "2026-03-25 15:06:15",
+      "updated_at": "2026-03-25 15:06:15"
+    },
+    {
+      "id": 3,
+      "name": "test",
+      "username": "test",
+      "password": "63fd2d6caefd8270f03f961f4f48e566:e8403dcfe918a9cdf55fc0de01efc5b5100725d4d55489b1223e4a0cfda0779c6684bf37a3d6772ce84bb45a9015e867a67353a35aa282ced034bbf36ed9f553",
+      "role": "user",
+      "entities": [
+        "NELPL"
+      ],
+      "active": true,
+      "created_at": "2026-03-25 15:17:52",
+      "updated_at": "2026-03-25 15:17:52"
+    }
+  ]
+}

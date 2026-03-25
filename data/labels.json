@@ -1,0 +1,26 @@
+{
+  "entities": [
+    "NDPL",
+    "NELPL",
+    "NARL"
+  ],
+  "assetTypes": [
+    "Laptop",
+    "Desktop",
+    "Monitor",
+    "Document Printer",
+    "Others",
+    "Barcode Printer",
+    "Scanner"
+  ],
+  "accessoryTypes": [
+    "Keyboard",
+    "Mouse",
+    "Headset",
+    "Webcam",
+    "USB Hub",
+    "Docking Station",
+    "External HDD",
+    "Others"
+  ]
+}
