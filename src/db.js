@@ -1,100 +1,117 @@
-const fs   = require('fs');
-const path = require('path');
-
-const FILE = path.join(__dirname, '../data/assets.json');
-
-if (!fs.existsSync(FILE)) {
-  if (!fs.existsSync(path.dirname(FILE))) fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify({ nextId: 1, records: [] }, null, 2));
-}
-
-function read()    { return JSON.parse(fs.readFileSync(FILE, 'utf8')); }
-function write(db) { fs.writeFileSync(FILE, JSON.stringify(db, null, 2)); }
-function now()     { return new Date().toISOString().replace('T', ' ').slice(0, 19); }
+const pool = require('./pgPool');
 
 const db = {
-  all(filter = {}) {
-    let { records } = read();
+  async all(filter = {}) {
     const { search, type, status, entities } = filter;
-    if (entities && entities.length) records = records.filter(r => entities.includes(r.entity));
-    if (search) {
-      const q = search.toLowerCase();
-      records = records.filter(r =>
-        r.entity.toLowerCase().includes(q) ||
-        r.username.toLowerCase().includes(q) ||
-        (r.asset_tag || '').toLowerCase().includes(q) ||
-        r.designation.toLowerCase().includes(q)
-      );
+    const params = [];
+    const where  = [];
+
+    if (entities && entities.length) {
+      params.push(entities);
+      where.push(`entity = ANY($${params.length})`);
     }
-    if (type)   records = records.filter(r => r.asset_type === type);
-    if (status) records = records.filter(r => r.status     === status);
-    return [...records].reverse();
+    if (search) {
+      params.push(`%${search.toLowerCase()}%`);
+      const n = params.length;
+      where.push(`(LOWER(entity) LIKE $${n} OR LOWER(username) LIKE $${n} OR LOWER(COALESCE(asset_tag,'')) LIKE $${n} OR LOWER(designation) LIKE $${n})`);
+    }
+    if (type) {
+      params.push(type);
+      where.push(`asset_type = $${params.length}`);
+    }
+    if (status) {
+      params.push(status);
+      where.push(`status = $${params.length}`);
+    }
+
+    const sql = `SELECT * FROM assets${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC`;
+    const { rows } = await pool.query(sql, params);
+    return rows;
   },
 
-  getById(id) { return read().records.find(r => r.id === Number(id)) || null; },
-
-  insert(data) {
-    const store = read();
-    const record = {
-      id:          store.nextId++,
-      entity:      data.entity,
-      username:    data.username,
-      designation: data.designation,
-      asset_type:  data.asset_type,
-      asset_tag:      data.asset_tag      || null,
-      status:         data.status         || 'Stock',
-      remarks:        data.remarks        || null,
-      previous_users: data.previous_users || [],
-      created_at:     now(),
-      updated_at:     now()
-    };
-    store.records.push(record);
-    write(store);
-    return record;
+  async getById(id) {
+    const { rows } = await pool.query('SELECT * FROM assets WHERE id = $1', [Number(id)]);
+    return rows[0] || null;
   },
 
-  update(id, data) {
-    const store = read();
-    const idx = store.records.findIndex(r => r.id === Number(id));
-    if (idx === -1) return null;
-    store.records[idx] = { ...store.records[idx], ...data, updated_at: now() };
-    write(store);
-    return store.records[idx];
+  async insert(data) {
+    const { rows } = await pool.query(
+      `INSERT INTO assets (entity, emp_code, username, designation, asset_type, asset_tag, status, remarks, previous_users)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [
+        data.entity,
+        data.emp_code      || null,
+        data.username,
+        data.designation   || '',
+        data.asset_type,
+        data.asset_tag     || null,
+        data.status        || 'Stock',
+        data.remarks       || null,
+        data.previous_users || []
+      ]
+    );
+    return rows[0];
   },
 
-  delete(id) {
-    const store = read();
-    const before = store.records.length;
-    store.records = store.records.filter(r => r.id !== Number(id));
-    if (store.records.length === before) return false;
-    write(store);
-    return true;
+  async update(id, data) {
+    const existing = await this.getById(id);
+    if (!existing) return null;
+    const m = { ...existing, ...data };
+    const { rows } = await pool.query(
+      `UPDATE assets
+       SET entity=$1, emp_code=$2, username=$3, designation=$4, asset_type=$5,
+           asset_tag=$6, status=$7, remarks=$8, previous_users=$9, updated_at=NOW()
+       WHERE id=$10 RETURNING *`,
+      [
+        m.entity,
+        m.emp_code      || null,
+        m.username,
+        m.designation   || '',
+        m.asset_type,
+        m.asset_tag     || null,
+        m.status        || 'Stock',
+        m.remarks       || null,
+        m.previous_users || [],
+        Number(id)
+      ]
+    );
+    return rows[0];
   },
 
-  stats(filter = {}) {
-    let { records } = read();
-    if (filter.entities && filter.entities.length)
-      records = records.filter(r => filter.entities.includes(r.entity));
+  async delete(id) {
+    const { rowCount } = await pool.query('DELETE FROM assets WHERE id = $1', [Number(id)]);
+    return rowCount > 0;
+  },
+
+  async stats(filter = {}) {
+    const params = [];
+    let where = '';
+    if (filter.entities && filter.entities.length) {
+      params.push(filter.entities);
+      where = ' WHERE entity = ANY($1)';
+    }
+    const { rows } = await pool.query(`SELECT * FROM assets${where}`, params);
 
     const byType = {}, byStatus = {};
-    records.forEach(r => {
+    rows.forEach(r => {
       byType[r.asset_type] = (byType[r.asset_type] || 0) + 1;
       byStatus[r.status]   = (byStatus[r.status]   || 0) + 1;
     });
-    const count = s => records.filter(r => r.status === s).length;
+    const count = s => rows.filter(r => r.status === s).length;
     return {
-      total:    records.length,
+      total:    rows.length,
       assigned: count('Assigned'),
       stock:    count('Stock'),
       repair:   count('Need to Repair'),
       scrap:    count('Scrap'),
-      byType:   Object.entries(byType).map(([type, count])     => ({ type, count })).sort((a,b)=>b.count-a.count),
+      byType:   Object.entries(byType).map(([type, count])     => ({ type, count })).sort((a,b) => b.count - a.count),
       byStatus: Object.entries(byStatus).map(([status, count]) => ({ status, count }))
     };
   },
 
-  uniqueEntities() {
-    return [...new Set(read().records.map(r => r.entity))].sort();
+  async uniqueEntities() {
+    const { rows } = await pool.query('SELECT DISTINCT entity FROM assets ORDER BY entity');
+    return rows.map(r => r.entity);
   }
 };
 

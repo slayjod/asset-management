@@ -10,6 +10,8 @@
   <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <link rel="stylesheet" href="/css/style.css"/>
   <style>
     /* ── Labels / Tab UI ── */
@@ -249,6 +251,9 @@
       <button class="topbar-icon-btn" id="refreshBtn" title="Refresh"><i data-lucide="refresh-cw"></i></button>
       <button class="btn-primary" id="globalAddBtn"><i data-lucide="plus"></i> Add Asset</button>
     </div>
+    <div class="topbar-logo-wrap">
+      <img src="/logo.png" alt="Neuberg Diagnostics" class="topbar-logo" onerror="this.style.display='none'"/>
+    </div>
   </header>
 
   <!-- VIEWS -->
@@ -370,7 +375,7 @@
         <div class="table-scroll">
           <table id="assetsTable">
             <thead><tr>
-              <th>#</th><th>Entity</th><th>Username</th><th>Designation</th>
+              <th>#</th><th>Entity</th><th>Emp. Code</th><th>Username</th><th>Designation</th>
               <th>Asset Type</th><th>Asset Tag</th><th>Status</th><th>Remarks</th><th>Prev. Users</th><th>Actions</th>
             </tr></thead>
             <tbody id="tableBody"></tbody>
@@ -532,6 +537,10 @@
               <select id="fEntity"><option value="">— Select Entity —</option></select>
               <i data-lucide="chevron-down"></i>
             </div>
+          </div>
+          <div class="form-field">
+            <label for="fEmpCode">Emp. Code</label>
+            <input type="text" id="fEmpCode" placeholder="e.g. EMP-001"/>
           </div>
           <div class="form-field">
             <label for="fUsername">Username <span class="req">*</span></label>

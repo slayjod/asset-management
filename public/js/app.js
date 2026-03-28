@@ -256,7 +256,7 @@ async function loadAssets() {
 function renderAssetsTable(assets) {
   $('recordPill').textContent = `${assets.length} record${assets.length !== 1 ? 's' : ''}`;
   if (!assets.length) {
-    $('tableBody').innerHTML = `<tr><td colspan="10"><div class="empty-state"><div class="empty-icon"><i data-lucide="inbox"></i></div><h4>No assets found</h4><p>Add an asset or adjust filters.</p></div></td></tr>`;
+    $('tableBody').innerHTML = `<tr><td colspan="11"><div class="empty-state"><div class="empty-icon"><i data-lucide="inbox"></i></div><h4>No assets found</h4><p>Add an asset or adjust filters.</p></div></td></tr>`;
     $('tableFooter').textContent = '';
     lucide.createIcons(); return;
   }
@@ -264,6 +264,7 @@ function renderAssetsTable(assets) {
     <tr>
       <td class="td-num">${i+1}</td>
       <td class="td-entity">${esc(a.entity)}</td>
+      <td>${a.emp_code ? esc(a.emp_code) : '<span style="color:var(--text-light)">—</span>'}</td>
       <td class="td-user">${esc(a.username)}</td>
       <td class="td-desig">${esc(a.designation)}</td>
       <td><span class="type-chip">${esc(a.asset_type)}</span></td>
@@ -273,6 +274,7 @@ function renderAssetsTable(assets) {
       <td>${prevUsersCell(a.previous_users)}</td>
       <td><div class="actions">
         <button class="btn-tbl btn-tbl-edit" onclick="openEditAsset(${a.id})"><i data-lucide="pencil"></i> Edit</button>
+        <button class="btn-tbl btn-tbl-handover" title="Download Handover Form" onclick="downloadHandover(${a.id})"><i data-lucide="file-down"></i></button>
         ${currentUser?.role === 'admin' ? `<button class="btn-tbl btn-tbl-delete" onclick="confirmDelete('asset',${a.id},'${esc(a.asset_tag||a.username)}')"><i data-lucide="trash-2"></i></button>` : ''}
       </div></td>
     </tr>`).join('');
@@ -351,6 +353,7 @@ function openEditAsset(id) {
   const a = allAssets.find(x => x.id === id); if (!a) return;
   editingAssetId = id;
   $('fEntity').value      = a.entity;
+  $('fEmpCode').value     = a.emp_code || '';
   $('fUsername').value    = a.username;
   $('fDesignation').value = a.designation;
   $('fAssetType').value   = a.asset_type;
@@ -380,7 +383,7 @@ $('assetForm').addEventListener('submit', async e => {
   if (!entity || !username || !designation || !asset_type) { toast('Fill all required fields', 'error'); return; }
 
   const btn = $('formSubmit'); btn.disabled = true;
-  const data = { entity, username, designation, asset_type, asset_tag: $('fAssetTag').value.trim(), status: $('fModalStatus').value, remarks: $('fRemarks').value.trim(), previous_users: collectPrevUsers('prevUsersAsset') };
+  const data = { entity, emp_code: $('fEmpCode').value.trim(), username, designation, asset_type, asset_tag: $('fAssetTag').value.trim(), status: $('fModalStatus').value, remarks: $('fRemarks').value.trim(), previous_users: collectPrevUsers('prevUsersAsset') };
   try {
     if (editingAssetId) { await PUT(`/api/assets/${editingAssetId}`, data); toast('Asset updated', 'success'); }
     else                { await POST('/api/assets', data);                  toast('Asset added', 'success');   }
@@ -776,9 +779,10 @@ $('excelFileInput').addEventListener('change', e => {
 });
 
 function showImportPreview(rows) {
-  const COLS = ['Entity/Department','Username','Designation','Asset Type','Asset Tag','Status','Remarks','Previous Users'];
+  const COLS = ['Entity/Department','Emp. Code','Username','Designation','Asset Type','Asset Tag','Status','Remarks','Previous Users'];
   const MAP  = {
     'Entity/Department': r => r.entity || r.Entity || r['Entity/Department'] || '',
+    'Emp. Code':         r => r.emp_code || r['Emp. Code'] || r.EmpCode || '',
     'Username':          r => r.username    || r.Username    || '',
     'Designation':       r => r.designation || r.Designation || '',
     'Asset Type':        r => r.asset_type  || r['Asset Type'] || r.AssetType || '',
@@ -848,27 +852,202 @@ $('importConfirmBtn').addEventListener('click', async () => {
 
 /* ── Export ── */
 $('exportAssetsBtn').addEventListener('click', () => exportToExcel(allAssets, 'assets'));
+
+async function downloadHandover(id) {
+  try {
+    const res = await fetch(`/api/assets/${id}`);
+    if (!res.ok) { const e = await res.json(); toast(e.error || 'Failed', 'error'); return; }
+    const a = await res.json();
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const W = 210, M = 14;
+
+    const brand  = [75,  41, 130];   // Neuberg purple  #4B2982
+    const gold   = [200, 146, 10];   // Neuberg gold    #C8920A
+    const dark   = [15,  23,  42];
+    const muted  = [100, 116, 139];
+    const light  = [248, 245, 252];
+
+    // ── Header ───────────────────────────────────────────────
+    // Full-width purple band
+    doc.setFillColor(...brand);
+    doc.rect(0, 0, W, 30, 'F');
+
+    // Logo — small, fitted on the left inside dark pill
+    try {
+      const img = new Image(); img.src = '/neuberg_logo.png';
+      await new Promise((ok, fail) => { img.onload = ok; img.onerror = fail; });
+      doc.setFillColor(60, 58, 72);
+      doc.roundedRect(M, 5, 44, 20, 2, 2, 'F');
+      doc.addImage(img, 'PNG', M + 1, 6, 42, 18);
+    } catch (_) {}
+
+
+    // Gold accent line under header
+    doc.setDrawColor(...gold);
+    doc.setLineWidth(0.8);
+    doc.line(0, 30, W, 30);
+
+    // "ASSET HANDOVER FORM" title band
+    doc.setFillColor(245, 240, 255);
+    doc.rect(0, 30.8, W, 8, 'F');
+    doc.setTextColor(...brand);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text('ASSET HANDOVER FORM', W/2, 36.2, { align: 'center' });
+
+    // ── Employee Details ─────────────────────────────────────
+    let y = 44;
+    doc.setFillColor(...light);
+    doc.roundedRect(M, y, W - M*2, 34, 2, 2, 'F');
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(M, y, W - M*2, 34, 2, 2, 'S');
+
+    // Section label
+    doc.setFillColor(...brand);
+    doc.roundedRect(M, y, 42, 6, 1, 1, 'F');
+    doc.setTextColor(255,255,255);
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(7);
+    doc.text('EMPLOYEE DETAILS', M + 3, y + 4.2);
+
+    const today = new Date();
+    const dateStr = `${String(today.getDate()).padStart(2,'0')}/${String(today.getMonth()+1).padStart(2,'0')}/${today.getFullYear()}`;
+
+    const L = M + 5, R = W/2 + 5;
+    const lw = 32, rw = 30;  // label widths
+
+    function detailRow(lbl1, val1, lbl2, val2, ry) {
+      doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(...muted);
+      doc.text(lbl1 + ' :', L, ry);
+      doc.setFont('helvetica','normal'); doc.setTextColor(...dark);
+      doc.text(val1 || '—', L + lw, ry);
+      if (lbl2) {
+        doc.setFont('helvetica','bold'); doc.setTextColor(...muted);
+        doc.text(lbl2 + ' :', R, ry);
+        doc.setFont('helvetica','normal'); doc.setTextColor(...dark);
+        doc.text(val2 || '—', R + rw, ry);
+      }
+    }
+
+    detailRow('Employee Name', a.username,    'Designation',    a.designation, y + 13);
+    detailRow('Employee Code', a.emp_code,    'Handover Date',  dateStr,       y + 21);
+    detailRow('Entity / Dept', a.entity,      '',               '',            y + 29);
+
+    // ── Intro line ───────────────────────────────────────────
+    y += 40;
+    doc.setFont('helvetica','italic'); doc.setFontSize(8); doc.setTextColor(...muted);
+    doc.text('Please find the assets handed over to you to support you in carrying out your assignment in the most proficient manner.', M, y);
+
+    // ── Asset Table ──────────────────────────────────────────
+    y += 5;
+    doc.autoTable({
+      startY: y,
+      head: [['S.No', 'Asset Details', 'Asset Code / Tag', 'Qty', 'Serial Number', 'Remarks']],
+      body: [
+        ['1', a.asset_type || '', a.asset_tag || '', '1', a.asset_tag || '', a.remarks || ''],
+        ['2', '', '', '', '', ''],
+        ['3', '', '', '', '', ''],
+      ],
+      theme: 'grid',
+      headStyles: {
+        fillColor: brand, textColor: [255,255,255],
+        fontSize: 8, fontStyle: 'bold', halign: 'center', cellPadding: 3
+      },
+      bodyStyles: { fontSize: 8, textColor: dark, cellPadding: 3 },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 14 },
+        2: { cellWidth: 40 },
+        3: { halign: 'center', cellWidth: 12 },
+        4: { cellWidth: 38 },
+      },
+      margin: { left: M, right: M },
+    });
+
+    y = doc.lastAutoTable.finalY + 8;
+
+    // ── Acknowledgement ──────────────────────────────────────
+    doc.setFillColor(255, 248, 248);
+    doc.setDrawColor(...brand);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(M, y, W - M*2, 36, 2, 2, 'FD');
+
+    doc.setFillColor(...brand);
+    doc.roundedRect(M, y, 78, 6, 1, 1, 'F');
+    doc.setTextColor(255,255,255);
+    doc.setFont('helvetica','bold'); doc.setFontSize(7);
+    doc.text('ACKNOWLEDGEMENT AND DECLARATION BY EMPLOYEE', M + 3, y + 4.2);
+
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(...muted);
+    const ack = 'I, Ms/Mr. ........................................................ hereby acknowledge that I have received the above mentioned assets in good condition. I understand that these assets belong to the company and are under my possession for carrying out my office work. I hereby assure that I will take care of the assets to the best possible extent and understand that if any damage or loss occurs, the company reserves the right to repair or replace the assets and the cost will be deducted from my salary or on final settlement.';
+    doc.text(doc.splitTextToSize(ack, W - M*2 - 8), M + 4, y + 12);
+
+    y += 42;
+
+    // ── Signature Section ────────────────────────────────────
+    const sigs = ['HR Department', 'Finance Department', 'IT Department', 'Approved By'];
+    const bw   = (W - M*2) / 4;
+    sigs.forEach((lbl, i) => {
+      const bx = M + i * bw;
+      doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.3);
+      doc.setFillColor(248, 250, 252);
+      doc.rect(bx, y, bw, 22, 'FD');
+      doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(...muted);
+      doc.text(lbl, bx + bw/2, y + 18, { align: 'center' });
+    });
+
+    y += 28;
+    doc.setDrawColor(...brand); doc.setLineWidth(0.6);
+    doc.line(W/2 + 5, y, W - M, y);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(...muted);
+    doc.text('Employee Signature', W - M, y + 4, { align: 'right' });
+
+    // ── Footer ───────────────────────────────────────────────
+    doc.setDrawColor(...gold);
+    doc.setLineWidth(0.8);
+    doc.line(0, 284, W, 284);
+    doc.setFillColor(...brand);
+    doc.rect(0, 284.8, W, 12.2, 'F');
+    doc.setTextColor(...gold);
+    doc.setFont('helvetica','bold'); doc.setFontSize(7.5);
+    doc.text('NEUBERG DIAGNOSTICS', W/2, 290, { align: 'center' });
+    doc.setTextColor(220, 210, 240);
+    doc.setFont('helvetica','normal'); doc.setFontSize(6.5);
+    doc.text('India  •  South Africa  •  UAE  •  USA', W/2, 294, { align: 'center' });
+
+    const fname = `Handover_${(a.username||'asset').replace(/\s+/g,'_')}_${a.asset_tag||a.id}.pdf`;
+    doc.save(fname);
+    toast('Handover form downloaded', 'success');
+  } catch (err) { toast('PDF generation failed: ' + err.message, 'error'); }
+}
 $('exportAccBtn').addEventListener('click',    () => exportToExcel(allAccessories, 'accessories'));
 
 function exportToExcel(data, type) {
   if (!data.length) { toast('No data to export', 'error'); return; }
 
   const isAsset = type === 'assets';
-  const rows = data.map(r => ({
-    'Entity/Department': r.entity        || '',
-    'Username':          r.username      || '',
-    'Designation':       r.designation   || '',
-    [isAsset ? 'Asset Type' : 'Item Type']: isAsset ? (r.asset_type || '') : (r.item_type || ''),
-    [isAsset ? 'Asset Tag'  : 'Item Tag']:  isAsset ? (r.asset_tag  || '') : (r.item_tag  || ''),
-    'Status':            r.status        || '',
-    'Remarks':           r.remarks       || '',
-    'Previous Users':    (r.previous_users || []).join(', '),
-    'Created At':        r.created_at    || '',
-    'Updated At':        r.updated_at    || ''
-  }));
+  const rows = data.map(r => {
+    const row = { 'Entity/Department': r.entity || '' };
+    if (isAsset) row['Emp. Code'] = r.emp_code || '';
+    row['Username']    = r.username    || '';
+    row['Designation'] = r.designation || '';
+    row[isAsset ? 'Asset Type' : 'Item Type'] = isAsset ? (r.asset_type || '') : (r.item_type || '');
+    row[isAsset ? 'Asset Tag'  : 'Item Tag']  = isAsset ? (r.asset_tag  || '') : (r.item_tag  || '');
+    row['Status']   = r.status || '';
+    row['Remarks']  = r.remarks || '';
+    if (isAsset) row['Previous Users'] = (r.previous_users || []).join(', ');
+    row['Created At'] = r.created_at || '';
+    row['Updated At'] = r.updated_at || '';
+    return row;
+  });
 
   const ws = XLSX.utils.json_to_sheet(rows);
-  ws['!cols'] = [22, 15, 20, 15, 15, 12, 22, 25, 18, 18].map(w => ({ wch: w }));
+  ws['!cols'] = isAsset
+    ? [22, 12, 15, 20, 15, 15, 12, 22, 25, 18, 18].map(w => ({ wch: w }))
+    : [22, 15, 20, 15, 15, 12, 22, 18, 18].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, isAsset ? 'Assets' : 'Accessories');
   const date = new Date().toISOString().slice(0, 10);
@@ -879,11 +1058,11 @@ function exportToExcel(data, type) {
 /* Template download */
 $('downloadTemplateBtn').addEventListener('click', () => {
   const ws = XLSX.utils.aoa_to_sheet([
-    ['Entity/Department','Username','Designation','Asset Type','Asset Tag','Status','Remarks','Previous Users'],
-    ['IT Department','john.doe','Software Engineer','Laptop','LT-2024-001','Assigned','',''],
-    ['Finance Dept','jane.smith','Accountant','Desktop','DT-2024-002','Stock','','old.user1, old.user2']
+    ['Entity/Department','Emp. Code','Username','Designation','Asset Type','Asset Tag','Status','Remarks','Previous Users'],
+    ['IT Department','EMP-001','john.doe','Software Engineer','Laptop','LT-2024-001','Assigned','',''],
+    ['Finance Dept','EMP-002','jane.smith','Accountant','Desktop','DT-2024-002','Stock','','old.user1, old.user2']
   ]);
-  ws['!cols'] = [20,15,20,15,15,12,20,25].map(w => ({ wch: w }));
+  ws['!cols'] = [20,12,15,20,15,15,12,20,25].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Assets');
   XLSX.writeFile(wb, 'AssetHub_Import_Template.xlsx');

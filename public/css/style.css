@@ -209,6 +209,14 @@ body {
   flex: 1;
 }
 .topbar-actions { display: flex; align-items: center; gap: 10px; }
+.topbar-logo-wrap {
+  display: flex; align-items: center;
+  margin-left: 16px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+  height: 36px;
+}
+.topbar-logo { height: 32px; width: auto; object-fit: contain; display: block; }
 .topbar-icon-btn {
   background: none; border: 1px solid var(--border);
   border-radius: 8px; cursor: pointer;
@@ -522,6 +530,8 @@ td {
 .btn-tbl-edit:hover  { background: #E0E7FF; }
 .btn-tbl-delete { background: #FEE2E2; color: var(--c-scrap); }
 .btn-tbl-delete:hover { background: #FECACA; }
+.btn-tbl-handover { background: #ECFDF5; color: #059669; }
+.btn-tbl-handover:hover { background: #D1FAE5; }
 
 /* Empty state */
 .empty-state {

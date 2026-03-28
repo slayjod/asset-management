@@ -1,55 +1,52 @@
-const fs   = require('fs');
-const path = require('path');
+const pool = require('./pgPool');
 
-const FILE = path.join(__dirname, '../data/labels.json');
-
-const DEFAULTS = {
-  entities:       [],
-  assetTypes:     ['Laptop', 'Desktop', 'Monitor', 'Printer', 'UPS', 'Others'],
-  accessoryTypes: ['Keyboard', 'Mouse', 'Headset', 'Webcam', 'USB Hub', 'Docking Station', 'External HDD', 'Others']
-};
-
-if (!fs.existsSync(FILE)) {
-  if (!fs.existsSync(path.dirname(FILE))) fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify(DEFAULTS, null, 2));
+async function getList(category) {
+  const { rows } = await pool.query(
+    'SELECT name FROM labels WHERE category=$1 ORDER BY name',
+    [category]
+  );
+  return rows.map(r => r.name);
 }
 
-function read()    { return JSON.parse(fs.readFileSync(FILE, 'utf8')); }
-function write(db) { fs.writeFileSync(FILE, JSON.stringify(db, null, 2)); }
-
-function listOps(key) {
+function listOps(category) {
   return {
-    get() { return read()[key]; },
-    add(name) {
-      const db = read();
-      if (!db[key]) db[key] = [];
-      if (db[key].includes(name)) throw new Error(`"${name}" already exists`);
-      db[key].push(name);
-      write(db);
-      return db[key];
+    async get() {
+      return getList(category);
     },
-    rename(oldName, newName) {
-      const db = read();
-      const idx = db[key].indexOf(oldName);
-      if (idx === -1) throw new Error('Not found');
-      if (db[key].includes(newName)) throw new Error(`"${newName}" already exists`);
-      db[key][idx] = newName;
-      write(db);
-      return db[key];
+    async add(name) {
+      try {
+        await pool.query('INSERT INTO labels (category, name) VALUES ($1,$2)', [category, name]);
+      } catch (e) {
+        if (e.code === '23505') throw new Error(`"${name}" already exists`);
+        throw e;
+      }
+      return getList(category);
     },
-    remove(name) {
-      const db = read();
-      const idx = db[key].indexOf(name);
-      if (idx === -1) return false;
-      db[key].splice(idx, 1);
-      write(db);
-      return true;
+    async rename(oldName, newName) {
+      const dup = await pool.query(
+        'SELECT 1 FROM labels WHERE category=$1 AND name=$2',
+        [category, newName]
+      );
+      if (dup.rows.length) throw new Error(`"${newName}" already exists`);
+      const { rowCount } = await pool.query(
+        'UPDATE labels SET name=$1 WHERE category=$2 AND name=$3',
+        [newName, category, oldName]
+      );
+      if (rowCount === 0) throw new Error('Not found');
+      return getList(category);
+    },
+    async remove(name) {
+      const { rowCount } = await pool.query(
+        'DELETE FROM labels WHERE category=$1 AND name=$2',
+        [category, name]
+      );
+      return rowCount > 0;
     }
   };
 }
 
 module.exports = {
-  entities:       listOps('entities'),
-  assetTypes:     listOps('assetTypes'),
-  accessoryTypes: listOps('accessoryTypes')
+  entities:       listOps('entity'),
+  assetTypes:     listOps('asset_type'),
+  accessoryTypes: listOps('accessory_type')
 };
